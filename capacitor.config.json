@@ -1,0 +1,8 @@
+{
+  "appId": "com.ayetvakti.app",
+  "appName": "Ayet Vakti",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": true
+  }
+}
