@@ -1,0 +1,1241 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ayet Vakti — Günlük Ayet ve Sure Tahmin Uygulaması</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+            arabic: ['"Traditional Arabic"', '"Geeza Pro"', '"Noto Naskh Arabic"', '"Amiri"', 'serif'],
+          },
+          colors: {
+            emeraldDeep: '#0F4C3A',
+            goldAccent: '#C59B42',
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-verse-in {
+      animation: fadeSlideUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    .geometric-bg {
+      background-image: radial-gradient(rgba(16, 185, 129, 0.08) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    .dark .geometric-bg {
+      background-image: radial-gradient(rgba(52, 211, 153, 0.07) 1px, transparent 1px);
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-stone-50 text-stone-800 dark:bg-stone-950 dark:text-stone-100 geometric-bg transition-colors duration-300 font-sans antialiased selection:bg-emerald-200 dark:selection:bg-emerald-800">
+
+  <div class="max-w-4xl mx-auto px-4 py-5 sm:py-8 flex flex-col min-h-screen">
+    <!-- Header -->
+    <header class="flex flex-wrap items-center justify-between gap-3 mb-6">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-700 to-emerald-900 dark:from-emerald-600 dark:to-emerald-800 text-amber-200 flex items-center justify-center shadow-md shadow-emerald-900/15">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-50">Ayet Vakti</h1>
+          <p class="text-xs text-stone-500 dark:text-stone-400" id="todayDateLabel">Bugünün Ayetleri</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- Source status badge -->
+        <span id="sourceBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800/60">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+          <span id="sourceBadgeText">Hazır</span>
+        </span>
+
+        <!-- Dark Mode Toggle -->
+        <button id="themeToggleBtn" type="button" title="Tema Değiştir" class="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 dark:hover:bg-stone-800 transition shadow-sm">
+          <i data-lucide="moon" id="themeIconMoon" class="w-4 h-4"></i>
+          <i data-lucide="sun" id="themeIconSun" class="w-4 h-4 hidden"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Controls Bar -->
+    <section class="bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border border-stone-200/90 dark:border-stone-800 rounded-2xl p-4 sm:p-5 shadow-sm mb-5">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
+        <!-- Mode & Surah Selector -->
+        <div class="lg:col-span-6 space-y-2">
+          <label class="block text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Ayet Kaynağı</label>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <div class="inline-flex rounded-xl bg-stone-100 dark:bg-stone-800 p-1 shrink-0">
+              <button id="modeRandomBtn" type="button" class="px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white dark:bg-stone-700 text-emerald-800 dark:text-emerald-300 shadow-sm">
+                <i data-lucide="shuffle" class="w-4 h-4"></i>
+                Rastgele
+              </button>
+              <button id="modeSurahBtn" type="button" class="px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white">
+                <i data-lucide="list-filter" class="w-4 h-4"></i>
+                Sure Seç
+              </button>
+            </div>
+
+            <div id="surahSelectWrap" class="flex-1 hidden">
+              <select id="surahSelect" aria-label="Sure seçimi" class="w-full px-3 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800 border border-stone-200 dark:border-stone-700 text-sm font-medium text-stone-800 dark:text-stone-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Interval Selector -->
+        <div class="lg:col-span-6 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">Gösterme Süresi</label>
+            <span id="countdownLabel" class="text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400">01:00</span>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 bg-stone-100 dark:bg-stone-800 p-1 rounded-xl" id="intervalGroup">
+            <button type="button" data-minutes="1" class="interval-btn py-2 rounded-lg text-sm font-semibold transition bg-emerald-700 text-white shadow-sm">1 dk</button>
+            <button type="button" data-minutes="3" class="interval-btn py-2 rounded-lg text-sm font-semibold transition text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-700/60">3 dk</button>
+            <button type="button" data-minutes="5" class="interval-btn py-2 rounded-lg text-sm font-semibold transition text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-700/60">5 dk</button>
+            <button type="button" data-minutes="30" class="interval-btn py-2 rounded-lg text-sm font-semibold transition text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-700/60">30 dk</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mt-4 h-1.5 w-full bg-stone-100 dark:bg-stone-800 rounded-full overflow-hidden">
+        <div id="progressBar" class="h-full bg-gradient-to-r from-emerald-600 to-amber-500 transition-all duration-500 ease-linear" style="width: 100%"></div>
+      </div>
+    </section>
+
+    <!-- Main Verse Card -->
+    <main class="flex-1 flex flex-col">
+      <div id="verseCard" class="relative bg-white dark:bg-stone-900 border border-stone-200/90 dark:border-stone-800 rounded-3xl p-6 sm:p-10 shadow-lg shadow-stone-200/50 dark:shadow-none flex-1 flex flex-col justify-between">
+
+        <!-- Top Card Meta -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-stone-100 dark:border-stone-800">
+          <div id="verseRefBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/70 dark:border-amber-800/50 text-amber-800 dark:text-amber-300 text-xs sm:text-sm font-semibold">
+            <i data-lucide="sparkles" class="w-4 h-4"></i>
+            <span id="verseRefText">Sure Tahmin Modu</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="readingToggleBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition">
+              <i data-lucide="languages" class="w-3.5 h-3.5"></i>
+              <span id="readingBtnText">Okunuşu</span>
+            </button>
+            <button id="copyVerseBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-medium text-stone-600 dark:text-stone-300 bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 transition">
+              <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              <span id="copyBtnText">Kopyala</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Verse Content -->
+        <div id="verseContentWrap" class="my-6 sm:my-8 space-y-6 animate-verse-in">
+          <!-- Loading State -->
+          <div id="loadingOverlay" class="hidden py-12 text-center space-y-3">
+            <div class="w-8 h-8 border-2 border-emerald-600 border-t-transparent rounded-full animate-spin mx-auto"></div>
+            <p class="text-sm text-stone-500 dark:text-stone-400">Ayet getiriliyor...</p>
+          </div>
+
+          <!-- Empty/Exhausted State -->
+          <div id="exhaustedBox" class="hidden py-10 text-center space-y-4">
+            <div class="w-12 h-12 rounded-2xl bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center mx-auto">
+              <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+            </div>
+            <div class="space-y-1 max-w-md mx-auto">
+              <h3 class="text-lg font-semibold text-stone-900 dark:text-stone-100">Bugünkü Ayetler Tamamlandı</h3>
+              <p id="exhaustedMsg" class="text-sm text-stone-500 dark:text-stone-400">Bu suredeki tüm ayetler bugün içinde gösterildi. Aynı ayet gün içinde tekrar gösterilmez.</p>
+            </div>
+            <div class="flex flex-wrap justify-center gap-2">
+              <button id="switchToRandomBtn" type="button" class="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-medium transition">Rastgele Moda Geç</button>
+              <button id="resetTodayBtn" type="button" class="px-4 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 text-sm font-medium transition">Bugünkü Geçmişi Sıfırla</button>
+            </div>
+          </div>
+
+          <!-- Actual Verse -->
+          <div id="verseDisplay" class="space-y-6">
+            <p id="arabicText" dir="rtl" class="font-arabic text-2xl sm:text-4xl leading-[2.1] sm:leading-[2.2] text-center text-stone-900 dark:text-stone-50 px-2"></p>
+            <div class="w-16 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent mx-auto"></div>
+            <p id="turkishText" class="text-base sm:text-xl leading-relaxed text-center text-stone-700 dark:text-stone-200 max-w-2xl mx-auto font-normal"></p>
+
+            <!-- Reading & Word-by-Word Panel -->
+            <div id="readingPanel" class="hidden mt-6 pt-5 border-t border-stone-100 dark:border-stone-800 space-y-4">
+              <div id="readingLoading" class="hidden py-4 text-center text-xs text-stone-500 dark:text-stone-400">
+                Okunuş ve kelime anlamları yükleniyor...
+              </div>
+              <div id="readingContent" class="space-y-4">
+                <div class="bg-emerald-50/50 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 rounded-2xl p-4 sm:p-5 text-center">
+                  <span class="block text-[11px] font-semibold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 mb-1.5">Türkçe Okunuşu</span>
+                  <p id="fullTranslitText" class="text-base sm:text-lg font-medium text-stone-900 dark:text-stone-50 leading-relaxed tracking-wide"></p>
+                </div>
+                <div>
+                  <span class="block text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2.5 text-center">Kelime Kelime Anlamlar</span>
+                  <div id="wordByWordGrid" dir="rtl" class="flex flex-wrap justify-center gap-2.5"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3-Option Surah Guess Quiz (Only in Random Mode) -->
+        <div id="quizSection" class="pt-5 border-t border-stone-100 dark:border-stone-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-semibold text-stone-700 dark:text-stone-300 flex items-center gap-1.5">
+              <i data-lucide="help-circle" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+              Bu ayet hangi sureden? (Tahmin Et)
+            </span>
+            <span id="quizScoreBadge" class="text-xs font-medium px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-300">
+              Skor: <strong id="quizCorrectCount">0</strong> / <span id="quizTotalCount">0</span>
+            </span>
+          </div>
+
+          <div id="quizOptions" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+            <!-- 3 option buttons injected here -->
+          </div>
+
+          <p id="quizFeedback" class="text-xs sm:text-sm font-medium text-center min-h-[1.25rem]"></p>
+        </div>
+
+        <!-- Card Footer Actions -->
+        <div class="pt-5 mt-5 border-t border-stone-100 dark:border-stone-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-xs text-stone-500 dark:text-stone-400">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i>
+            <span>Bugün gösterilen: <strong id="todayCount" class="text-stone-800 dark:text-stone-200">0</strong> ayet (gün içi tekrar yok)</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="pauseResumeBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-medium bg-stone-100 dark:bg-stone-800 hover:bg-stone-200 dark:hover:bg-stone-700 text-stone-700 dark:text-stone-200 transition">
+              <i data-lucide="pause" id="pauseIcon" class="w-4 h-4"></i>
+              <i data-lucide="play" id="playIcon" class="w-4 h-4 hidden"></i>
+              <span id="pauseBtnText">Duraklat</span>
+            </button>
+            <button id="nextVerseBtn" type="button" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-emerald-700 hover:bg-emerald-800 text-white shadow-sm shadow-emerald-900/15 transition">
+              <span>Sonraki Ayet</span>
+              <i data-lucide="arrow-right" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-2 transition-all duration-300 bg-stone-900 dark:bg-stone-100 text-white dark:text-stone-900 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium">
+      Kopyalandı
+    </div>
+  </div>
+
+  <script>
+    // Complete 114 Surahs: [number, Turkish name, ayah count]
+    const SURAHS = [
+      [1,"Fâtiha",7],[2,"Bakara",286],[3,"Âl-i İmrân",200],[4,"Nisâ",176],[5,"Mâide",120],[6,"En'âm",165],
+      [7,"A'râf",206],[8,"Enfâl",75],[9,"Tevbe",129],[10,"Yûnus",109],[11,"Hûd",123],[12,"Yûsuf",111],
+      [13,"Ra'd",43],[14,"İbrâhîm",52],[15,"Hicr",99],[16,"Nahl",128],[17,"İsrâ",111],[18,"Kehf",110],
+      [19,"Meryem",98],[20,"Tâhâ",135],[21,"Enbiyâ",112],[22,"Hac",78],[23,"Mü'minûn",118],[24,"Nûr",64],
+      [25,"Furkân",77],[26,"Şuarâ",227],[27,"Neml",93],[28,"Kasas",88],[29,"Ankebût",69],[30,"Rûm",60],
+      [31,"Lokmân",34],[32,"Secde",30],[33,"Ahzâb",73],[34,"Sebe'",54],[35,"Fâtır",45],[36,"Yâsîn",83],
+      [37,"Sâffât",182],[38,"Sâd",88],[39,"Zümer",75],[40,"Mü'min",85],[41,"Fussilet",54],[42,"Şûrâ",53],
+      [43,"Zuhruf",89],[44,"Duhân",59],[45,"Câsiye",37],[46,"Ahkâf",35],[47,"Muhammed",38],[48,"Fetih",29],
+      [49,"Hucurât",18],[50,"Kâf",45],[51,"Zâriyât",60],[52,"Tûr",49],[53,"Necm",62],[54,"Kamer",55],
+      [55,"Rahmân",78],[56,"Vâkıa",96],[57,"Hadîd",29],[58,"Mücâdele",22],[59,"Haşr",24],[60,"Mümtehine",13],
+      [61,"Saff",14],[62,"Cuma",11],[63,"Münâfikûn",11],[64,"Tegâbün",18],[65,"Talâk",12],[66,"Tahrîm",12],
+      [67,"Mülk",30],[68,"Kalem",52],[69,"Hâkka",52],[70,"Meâric",44],[71,"Nûh",28],[72,"Cin",28],
+      [73,"Müzzemmil",20],[74,"Müddessir",56],[75,"Kıyâmet",40],[76,"İnsân",31],[77,"Mürselât",50],[78,"Nebe'",40],
+      [79,"Nâziât",46],[80,"Abese",42],[81,"Tekvîr",29],[82,"İnfitâr",19],[83,"Mutaffifîn",36],[84,"İnşikâk",25],
+      [85,"Burûc",22],[86,"Târık",17],[87,"A'lâ",19],[88,"Gâşiye",26],[89,"Fecr",30],[90,"Beled",20],
+      [91,"Şems",15],[92,"Leyl",21],[93,"Duhâ",11],[94,"İnşirâh",8],[95,"Tîn",8],[96,"Alak",19],
+      [97,"Kadir",5],[98,"Beyyine",8],[99,"Zilzâl",8],[100,"Âdiyât",11],[101,"Kâria",11],[102,"Tekâsür",8],
+      [103,"Asr",3],[104,"Hümeze",9],[105,"Fîl",5],[106,"Kureyş",4],[107,"Mâûn",7],[108,"Kevser",3],
+      [109,"Kâfirûn",6],[110,"Nasr",3],[111,"Tebbet",5],[112,"İhlâs",4],[113,"Felak",5],[114,"Nâs",6]
+    ];
+
+    // Offline fallback verses (used automatically if network is unavailable)
+    const FALLBACK_VERSES = [
+      { surah: 1, ayah: 5, ar: "إِيَّاكَ نَعْبُدُ وَإِيَّاكَ نَسْتَعِينُ", tr: "Yalnız sana ibadet ederiz ve yalnız senden yardım dileriz." },
+      { surah: 2, ayah: 152, ar: "فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ", tr: "Öyleyse siz beni anın ki ben de sizi anayım. Bana şükredin; sakın bana nankörlük etmeyin!" },
+      { surah: 2, ayah: 186, ar: "وَإِذَا سَأَلَكَ عِبَادِي عَنِّي فَإِنِّي قَرِيبٌ ۖ أُجِيبُ دَعْوَةَ الدَّاعِ إِذَا دَعَانِ", tr: "Kullarım sana beni sorduğunda, bilsinler ki şüphesiz ben çok yakınım; bana dua ettiğinde dua edenin dileğine karşılık veririm." },
+      { surah: 2, ayah: 255, ar: "اللَّهُ لَا إِلَٰهَ إِلَّا هُوَ الْحَيُّ الْقَيُّومُ ۚ لَا تَأْخُذُهُ سِنَةٌ وَلَا نَوْمٌ", tr: "Allah'tan başka hiçbir ilâh yoktur. O daima diridir (Hayy), bütün varlığın idaresini yürütendir (Kayyûm). O'nu ne uyuklama tutar ne de uyku." },
+      { surah: 2, ayah: 286, ar: "لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا", tr: "Allah hiç kimseye gücünün yeteceğinden başka yük yüklemez." },
+      { surah: 3, ayah: 139, ar: "وَلَا تَهِنُوا وَلَا تَحْزَنُوا وَأَنتُمُ الْأَعْلَوْنَ إِن كُنتُم مُّؤْمِنِينَ", tr: "Gevşemeyin, hüzünlenmeyin. Eğer gerçekten iman etmiş kimseler iseniz üstün olan sizsiniz." },
+      { surah: 3, ayah: 159, ar: "فَإِذَا عَزَمْتَ فَتَوَكَّلْ عَلَى اللَّهِ ۚ إِنَّ اللَّهَ يُحِبُّ الْمُتَوَكِّلِينَ", tr: "Bir kere de karar verip azmettin mi, artık Allah'a tevekkül et! Şüphesiz Allah tevekkül edenleri sever." },
+      { surah: 13, ayah: 28, ar: "الَّذِينَ آمَنُوا وَتَطْمَئِنُّ قُلُوبُهُم بِذِكْرِ اللَّهِ ۗ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ", tr: "Bunlar, iman edenler ve gönülleri Allah'ın zikriyle sükûnete erenlerdir. Bilesiniz ki kalpler ancak Allah'ı anmakla huzur bulur." },
+      { surah: 14, ayah: 7, ar: "لَئِن شَكَرْتُمْ لَأَزِيدَنَّكُمْ", tr: "Andolsun, eğer şükrederseniz elbette size nimetimi artırırım." },
+      { surah: 16, ayah: 90, ar: "إِنَّ اللَّهَ يَأْمُرُ بِالْعَدْلِ وَالْإِحْسَانِ وَإِيتَاءِ ذِي الْقُرْبَىٰ", tr: "Şüphesiz Allah adaleti, iyilik yapmayı ve yakınlara yardım etmeyi emreder." },
+      { surah: 18, ayah: 10, ar: "رَبَّنَا آتِنَا مِن لَّدُنكَ رَحْمَةً وَهَيِّئْ لَنَا مِنْ أَمْرِنَا رَشَدًا", tr: "Ey Rabbimiz! Bize katından bir rahmet ver ve içinde bulunduğumuz şu durumda bize kurtuluş ve doğruluğa ulaşmayı kolaylaştır." },
+      { surah: 24, ayah: 35, ar: "اللَّهُ نُورُ السَّمَاوَاتِ وَالْأَرْضِ", tr: "Allah, göklerin ve yerin nurudur." },
+      { surah: 29, ayah: 69, ar: "وَالَّذِينَ جَاهَدُوا فِينَا لَنَهْدِيَنَّهُمْ سُبُلَنَا ۚ وَإِنَّ اللَّهَ لَمَعَ الْمُحْسِنِينَ", tr: "Bizim uğrumuzda çaba gösterenlere gelince, elbette onları kendi yollarımıza ileteceğiz. Şüphesiz Allah iyilik yapanlarla beraberdir." },
+      { surah: 31, ayah: 18, ar: "وَلَا تُصَعِّرْ خَدَّكَ لِلنَّاسِ وَلَا تَمْشِ فِي الْأَرْضِ مَرَحًا", tr: "Küçümseyerek surat asıp insanlardan yüz çevirme ve yeryüzünde böbürlenerek yürüme!" },
+      { surah: 39, ayah: 53, ar: "قُلْ يَا عِبَادِيَ الَّذِينَ أَسْرَفُوا عَلَىٰ أَنفُسِهِمْ لَا تَقْنَطُوا مِن رَّحْمَةِ اللَّهِ", tr: "De ki: Ey kendi nefisleri aleyhine haddi aşan kullarım! Allah'ın rahmetinden ümit kesmeyin." },
+      { surah: 49, ayah: 13, ar: "إِنَّ أَكْرَمَكُمْ عِندَ اللَّهِ أَتْقَاكُمْ", tr: "Allah katında en değerli olanınız, O'na karşı gelmekten en çok sakınanızdır." },
+      { surah: 55, ayah: 60, ar: "هَلْ جَزَاءُ الْإِحْسَانِ إِلَّا الْإِحْسَانُ", tr: "İyiliğin karşılığı ancak iyilik değil midir?" },
+      { surah: 65, ayah: 3, ar: "وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ", tr: "Kim Allah'a güvenirse O, ona yeter." },
+      { surah: 94, ayah: 5, ar: "فَإِنَّ مَعَ الْعُسْرِ يُسْرًا", tr: "Elbette zorluğun yanında bir kolaylık vardır." },
+      { surah: 94, ayah: 6, ar: "إِنَّ مَعَ الْعُسْرِ يُسْرًا", tr: "Gerçekten zorlukla beraber bir kolaylık daha vardır." },
+      { surah: 103, ayah: 1, ar: "وَالْعَصْرِ", tr: "Asra yemin olsun ki," },
+      { surah: 103, ayah: 2, ar: "إِنَّ الْإِنسَانَ لَفِي خُسْرٍ", tr: "İnsan gerçekten ziyan içindedir." },
+      { surah: 103, ayah: 3, ar: "إِلَّا الَّذِينَ آمَنُوا وَعَمِلُوا الصَّالِحَاتِ وَتَوَاصَوْا بِالْحَقِّ وَتَوَاصَوْا بِالصَّبْرِ", tr: "Ancak iman edip salih ameller işleyenler, birbirlerine hakkı tavsiye edenler ve birbirlerine sabrı tavsiye edenler başka." },
+      { surah: 112, ayah: 1, ar: "قُلْ هُوَ اللَّهُ أَحَدٌ", tr: "De ki: O, Allah birdir." }
+    ];
+
+    // Precompute cumulative ayah offsets for 1..6236 global indexing
+    const SURAH_OFFSETS = [];
+    let totalAyahs = 0;
+    for (const s of SURAHS) {
+      SURAH_OFFSETS.push(totalAyahs);
+      totalAyahs += s[2];
+    }
+
+    // App State
+    const state = {
+      mode: 'random', // 'random' | 'surah'
+      selectedSurah: 1,
+      intervalMinutes: 1,
+      remainingSeconds: 60,
+      isPaused: false,
+      timerId: null,
+      currentVerse: null, // { surah, ayah, surahName, ar, tr }
+      quizAnswered: false,
+      quizCorrect: 0,
+      quizTotal: 0,
+      shownToday: new Set(), // keys like "2:255"
+      surahCache: new Map(), // surahNumber -> array of { surah, ayah, ar, tr }
+      wordCache: new Map(), // "surah:ayah" -> { translit, words: [{ ar, trRead, meaning }] }
+      showReading: false,
+      usingOfflineFallback: false
+    };
+
+    // DOM Elements
+    const el = {
+      todayDateLabel: document.getElementById('todayDateLabel'),
+      sourceBadge: document.getElementById('sourceBadge'),
+      sourceBadgeText: document.getElementById('sourceBadgeText'),
+      themeToggleBtn: document.getElementById('themeToggleBtn'),
+      themeIconMoon: document.getElementById('themeIconMoon'),
+      themeIconSun: document.getElementById('themeIconSun'),
+      modeRandomBtn: document.getElementById('modeRandomBtn'),
+      modeSurahBtn: document.getElementById('modeSurahBtn'),
+      surahSelectWrap: document.getElementById('surahSelectWrap'),
+      surahSelect: document.getElementById('surahSelect'),
+      intervalGroup: document.getElementById('intervalGroup'),
+      countdownLabel: document.getElementById('countdownLabel'),
+      progressBar: document.getElementById('progressBar'),
+      verseRefBadge: document.getElementById('verseRefBadge'),
+      verseRefText: document.getElementById('verseRefText'),
+      readingToggleBtn: document.getElementById('readingToggleBtn'),
+      readingBtnText: document.getElementById('readingBtnText'),
+      readingPanel: document.getElementById('readingPanel'),
+      readingLoading: document.getElementById('readingLoading'),
+      readingContent: document.getElementById('readingContent'),
+      fullTranslitText: document.getElementById('fullTranslitText'),
+      wordByWordGrid: document.getElementById('wordByWordGrid'),
+      copyVerseBtn: document.getElementById('copyVerseBtn'),
+      copyBtnText: document.getElementById('copyBtnText'),
+      loadingOverlay: document.getElementById('loadingOverlay'),
+      exhaustedBox: document.getElementById('exhaustedBox'),
+      exhaustedMsg: document.getElementById('exhaustedMsg'),
+      switchToRandomBtn: document.getElementById('switchToRandomBtn'),
+      resetTodayBtn: document.getElementById('resetTodayBtn'),
+      verseDisplay: document.getElementById('verseDisplay'),
+      arabicText: document.getElementById('arabicText'),
+      turkishText: document.getElementById('turkishText'),
+      quizSection: document.getElementById('quizSection'),
+      quizOptions: document.getElementById('quizOptions'),
+      quizFeedback: document.getElementById('quizFeedback'),
+      quizCorrectCount: document.getElementById('quizCorrectCount'),
+      quizTotalCount: document.getElementById('quizTotalCount'),
+      todayCount: document.getElementById('todayCount'),
+      pauseResumeBtn: document.getElementById('pauseResumeBtn'),
+      pauseIcon: document.getElementById('pauseIcon'),
+      playIcon: document.getElementById('playIcon'),
+      pauseBtnText: document.getElementById('pauseBtnText'),
+      nextVerseBtn: document.getElementById('nextVerseBtn'),
+      toast: document.getElementById('toast')
+    };
+
+    function getTodayKey() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, '0');
+      const d = String(now.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function loadShownToday() {
+      const key = 'ayet_vakti_shown_' + getTodayKey();
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr)) {
+            state.shownToday = new Set(arr);
+          }
+        }
+      } catch (e) {
+        // localStorage blocked or unavailable; keep in-memory Set
+      }
+      updateTodayCountUI();
+    }
+
+    function saveShownToday(verseKey) {
+      state.shownToday.add(verseKey);
+      const key = 'ayet_vakti_shown_' + getTodayKey();
+      try {
+        localStorage.setItem(key, JSON.stringify(Array.from(state.shownToday)));
+      } catch (e) {
+        // ignore storage errors
+      }
+      updateTodayCountUI();
+    }
+
+    function clearShownToday() {
+      state.shownToday.clear();
+      const key = 'ayet_vakti_shown_' + getTodayKey();
+      try {
+        localStorage.removeItem(key);
+      } catch (e) {}
+      updateTodayCountUI();
+    }
+
+    function updateTodayCountUI() {
+      el.todayCount.textContent = String(state.shownToday.size);
+    }
+
+    function getSurahName(surahNum) {
+      const found = SURAHS[surahNum - 1];
+      return found ? found[1] : `Sure ${surahNum}`;
+    }
+
+    function showToast(msg) {
+      el.toast.textContent = msg;
+      el.toast.classList.remove('opacity-0', 'translate-y-2');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      setTimeout(() => {
+        el.toast.classList.add('opacity-0', 'translate-y-2');
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2200);
+    }
+
+    function initSurahDropdown() {
+      const frag = document.createDocumentFragment();
+      for (const [num, name, count] of SURAHS) {
+        const opt = document.createElement('option');
+        opt.value = String(num);
+        opt.textContent = `${num}. ${name} (${count} ayet)`;
+        frag.appendChild(opt);
+      }
+      el.surahSelect.appendChild(frag);
+      el.surahSelect.value = String(state.selectedSurah);
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function updateTimerUI() {
+      const total = state.intervalMinutes * 60;
+      el.countdownLabel.textContent = formatTime(state.remainingSeconds);
+      const pct = total > 0 ? Math.max(0, Math.min(100, (state.remainingSeconds / total) * 100)) : 0;
+      el.progressBar.style.width = `${pct}%`;
+    }
+
+    function startTimer() {
+      if (state.timerId !== null) {
+        clearInterval(state.timerId);
+        state.timerId = null;
+      }
+      state.remainingSeconds = state.intervalMinutes * 60;
+      updateTimerUI();
+
+      state.timerId = setInterval(() => {
+        if (state.isPaused) return;
+        state.remainingSeconds -= 1;
+        if (state.remainingSeconds <= 0) {
+          state.remainingSeconds = state.intervalMinutes * 60;
+          updateTimerUI();
+          loadNextVerse();
+        } else {
+          updateTimerUI();
+        }
+      }, 1000);
+    }
+
+    function setIntervalMinutes(mins) {
+      state.intervalMinutes = mins;
+      document.querySelectorAll('.interval-btn').forEach(btn => {
+        const val = Number(btn.getAttribute('data-minutes'));
+        if (val === mins) {
+          btn.className = 'interval-btn py-2 rounded-lg text-sm font-semibold transition bg-emerald-700 text-white shadow-sm';
+        } else {
+          btn.className = 'interval-btn py-2 rounded-lg text-sm font-semibold transition text-stone-600 dark:text-stone-300 hover:bg-white/60 dark:hover:bg-stone-700/60';
+        }
+      });
+      startTimer();
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
+      if (mode === 'random') {
+        el.modeRandomBtn.className = 'px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white dark:bg-stone-700 text-emerald-800 dark:text-emerald-300 shadow-sm';
+        el.modeSurahBtn.className = 'px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white';
+        el.surahSelectWrap.classList.add('hidden');
+      } else {
+        el.modeSurahBtn.className = 'px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 bg-white dark:bg-stone-700 text-emerald-800 dark:text-emerald-300 shadow-sm';
+        el.modeRandomBtn.className = 'px-3.5 py-2 rounded-lg text-sm font-medium transition flex items-center justify-center gap-1.5 text-stone-600 dark:text-stone-300 hover:text-stone-900 dark:hover:text-white';
+        el.surahSelectWrap.classList.remove('hidden');
+      }
+      startTimer();
+      loadNextVerse();
+    }
+
+    function setSourceStatus(isOffline) {
+      state.usingOfflineFallback = isOffline;
+      if (isOffline) {
+        el.sourceBadgeText.textContent = 'Dahili Arşiv (Çevrimdışı)';
+      } else {
+        el.sourceBadgeText.textContent = 'Canlı Elmalılı Meali';
+      }
+    }
+
+    async function fetchWithTimeout(url, timeoutMs = 4500) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(id);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.json();
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    function pickRandomUnshownCandidateForSurah(surahNum) {
+      const count = SURAHS[surahNum - 1][2];
+      const available = [];
+      for (let a = 1; a <= count; a++) {
+        if (!state.shownToday.has(`${surahNum}:${a}`)) {
+          available.push(a);
+        }
+      }
+      if (available.length === 0) return null;
+      return available[Math.floor(Math.random() * available.length)];
+    }
+
+    function pickRandomUnshownGlobal() {
+      // Collect all surahs that still have unshown verses today
+      const availableSurahs = [];
+      for (const [num, , count] of SURAHS) {
+        let shownInSurah = 0;
+        for (let a = 1; a <= count; a++) {
+          if (state.shownToday.has(`${num}:${a}`)) shownInSurah++;
+        }
+        if (shownInSurah < count) availableSurahs.push(num);
+      }
+      if (availableSurahs.length === 0) return null;
+      const chosenSurah = availableSurahs[Math.floor(Math.random() * availableSurahs.length)];
+      const chosenAyah = pickRandomUnshownCandidateForSurah(chosenSurah);
+      return { surah: chosenSurah, ayah: chosenAyah };
+    }
+
+    async function getSurahVersesFromAPI(surahNum) {
+      if (state.surahCache.has(surahNum)) {
+        return state.surahCache.get(surahNum);
+      }
+      const url = `https://api.alquran.cloud/v1/surah/${surahNum}/editions/quran-uthmani,tr.yazir`;
+      const json = await fetchWithTimeout(url, 6000);
+      if (!json || json.code !== 200 || !Array.isArray(json.data) || json.data.length < 2) {
+        throw new Error('Geçersiz API yanıtı');
+      }
+      const arAyahs = json.data[0].ayahs;
+      const trAyahs = json.data[1].ayahs;
+      const merged = arAyahs.map((item, idx) => ({
+        surah: surahNum,
+        ayah: item.numberInSurah,
+        ar: item.text,
+        tr: trAyahs[idx] ? trAyahs[idx].text : ''
+      }));
+      state.surahCache.set(surahNum, merged);
+      return merged;
+    }
+
+    async function getSingleVerseFromAPI(surahNum, ayahNum) {
+      const globalNum = SURAH_OFFSETS[surahNum - 1] + ayahNum;
+      const url = `https://api.alquran.cloud/v1/ayah/${globalNum}/editions/quran-uthmani,tr.yazir`;
+      const json = await fetchWithTimeout(url, 5000);
+      if (!json || json.code !== 200 || !Array.isArray(json.data) || json.data.length < 2) {
+        throw new Error('Geçersiz ayet yanıtı');
+      }
+      return {
+        surah: surahNum,
+        ayah: ayahNum,
+        ar: json.data[0].text,
+        tr: json.data[1].text
+      };
+    }
+
+    function getFallbackVerse(mode, surahNum) {
+      let pool = FALLBACK_VERSES.filter(v => !state.shownToday.has(`${v.surah}:${v.ayah}`));
+      if (mode === 'surah') {
+        pool = pool.filter(v => v.surah === surahNum);
+      }
+      if (pool.length === 0) return null;
+      return pool[Math.floor(Math.random() * pool.length)];
+    }
+
+    async function loadNextVerse() {
+      el.loadingOverlay.classList.remove('hidden');
+      el.verseDisplay.classList.add('hidden');
+      el.exhaustedBox.classList.add('hidden');
+      el.quizSection.classList.add('hidden');
+
+      let verse = null;
+      let exhausted = false;
+
+      if (state.mode === 'surah') {
+        const sNum = state.selectedSurah;
+        const ayahNum = pickRandomUnshownCandidateForSurah(sNum);
+        if (!ayahNum) {
+          exhausted = true;
+        } else {
+          try {
+            const surahVerses = await getSurahVersesFromAPI(sNum);
+            verse = surahVerses.find(v => v.ayah === ayahNum) || surahVerses[0];
+            setSourceStatus(false);
+          } catch (e) {
+            setSourceStatus(true);
+            verse = getFallbackVerse('surah', sNum);
+            if (!verse) {
+              // If fallback doesn't have this surah, show a clear notice or pick from fallback
+              const anyInSurah = FALLBACK_VERSES.filter(v => v.surah === sNum);
+              if (anyInSurah.length > 0) {
+                exhausted = true;
+              } else {
+                // Fallback archive only has selected surahs when offline
+                verse = null;
+                exhausted = true;
+                el.exhaustedMsg.textContent = `${getSurahName(sNum)} suresi için canlı bağlantı kurulamadı veya bugünkü ayetler tamamlandı. İnternet bağlantısını kontrol edebilir ya da Rastgele moda geçebilirsiniz.`;
+              }
+            }
+          }
+        }
+      } else {
+        const target = pickRandomUnshownGlobal();
+        if (!target) {
+          exhausted = true;
+        } else {
+          try {
+            verse = await getSingleVerseFromAPI(target.surah, target.ayah);
+            setSourceStatus(false);
+          } catch (e) {
+            setSourceStatus(true);
+            verse = getFallbackVerse('random', null);
+            if (!verse) exhausted = true;
+          }
+        }
+      }
+
+      el.loadingOverlay.classList.add('hidden');
+
+      if (exhausted || !verse) {
+        el.exhaustedBox.classList.remove('hidden');
+        el.verseRefText.textContent = 'Günlük Limit';
+        return;
+      }
+
+      const surahName = getSurahName(verse.surah);
+      state.currentVerse = { ...verse, surahName };
+      saveShownToday(`${verse.surah}:${verse.ayah}`);
+      renderVerse();
+    }
+
+    function renderVerse() {
+      const v = state.currentVerse;
+      if (!v) return;
+
+      el.verseDisplay.classList.remove('hidden');
+      // Re-trigger fade animation
+      const wrap = document.getElementById('verseContentWrap');
+      wrap.classList.remove('animate-verse-in');
+      void wrap.offsetWidth;
+      wrap.classList.add('animate-verse-in');
+
+      el.arabicText.textContent = v.ar;
+      el.turkishText.textContent = v.tr;
+
+      if (state.mode === 'random') {
+        el.verseRefText.textContent = 'Sure Tahmin Modu — Aşağıdan Seçin';
+        renderQuizOptions(v.surah, v.ayah, v.surahName);
+        el.quizSection.classList.remove('hidden');
+      } else {
+        el.verseRefText.textContent = `${v.surahName} Suresi, ${v.ayah}. Ayet`;
+        el.quizSection.classList.add('hidden');
+      }
+
+      if (state.showReading) {
+        el.readingPanel.classList.remove('hidden');
+        loadWordByWord(v.surah, v.ayah, v.ar);
+      } else {
+        el.readingPanel.classList.add('hidden');
+      }
+    }
+
+    function arabicToTurkishReading(arText) {
+      if (!arText) return '';
+
+      // Normalize Uthmani sukun (ۡ) to standard sukun (ْ) and strip non-pronounced pause marks
+      const cleaned = arText
+        .replace(/\u06E1/g, '\u0652')
+        .replace(/[\u06D6-\u06DC\u06E0\u06E2-\u06E4\u06E7\u06E8\u06EA-\u06ED\u0615-\u061A]/g, '')
+        .replace(/\u0640/g, '')
+        .trim();
+
+      const fullThick = new Set(['خ','ص','ض','ط','ظ','غ','ق']);
+      const aVowelCons = new Set(['خ','ص','ض','ط','ظ','غ','ق','ح','ع']);
+      const shamsi = new Set(['ت','ث','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ل','ن']);
+      const consMap = {
+        'ب':'b','ت':'t','ث':'s','ج':'c','ح':'h','خ':'h','د':'d','ذ':'z',
+        'ر':'r','ز':'z','س':'s','ش':'ş','ص':'s','ض':'d','ط':'t','ظ':'z',
+        'ع':'','غ':'ğ','ف':'f','ق':'k','ك':'k','ل':'l','م':'m','ن':'n',
+        'ه':'h','ة':'t','و':'v','ي':'y','ى':'','ء':"'",'ؤ':"'",'ئ':"'"
+      };
+      const harakaRe = /[\u064B-\u065F\u0670\u06DF]/;
+      const alefs = new Set(['ا','أ','إ','آ','ٱ']);
+
+      const rawWords = cleaned.split(/\s+/).filter(Boolean);
+
+      function parseTokens(w) {
+        const tokens = [];
+        for (let i = 0; i < w.length; i++) {
+          const c = w[i];
+          if (harakaRe.test(c)) {
+            if (tokens.length > 0) tokens[tokens.length - 1].marks += c;
+          } else {
+            tokens.push({ ch: c, marks: '' });
+          }
+        }
+        return tokens;
+      }
+
+      function convertWord(w) {
+        const stripped = w.replace(/[\u064B-\u065F\u0670\u06DF]/g, '');
+
+        if (stripped === 'الله' || stripped === 'ٱلله') {
+          if (w.includes('\u064F')) return 'Allâhu';
+          if (w.includes('\u0650')) return 'Allâhi';
+          if (w.endsWith('\u064E')) return 'Allâhe';
+          return 'Allâh';
+        }
+        if (stripped === 'لله') return 'lillâhi';
+        if (stripped === 'بالله' || stripped === 'بٱلله') return 'billâhi';
+        if (stripped === 'والله' || stripped === 'وٱلله') return w.includes('\u064F') ? 'vallâhu' : 'vallâhi';
+        if (stripped === 'تالله') return 'tallâhi';
+        if (stripped === 'أولئك' || stripped === 'أولٰئك') return 'ülâike';
+        if (stripped === 'وأولئك') return 've ülâike';
+        if (stripped === 'انا' || stripped === 'أنا') return 'ene';
+        if (stripped === 'ذٰلك' || stripped === 'ذلك') return 'zâlike';
+        if (stripped === 'هٰذا' || stripped === 'هذا') return 'hâzâ';
+        if (stripped === 'هٰؤلاء' || stripped === 'هؤلاء') return 'hâülâi';
+
+        const tokens = parseTokens(w);
+        let out = '';
+
+        for (let i = 0; i < tokens.length; i++) {
+          const { ch, marks } = tokens[i];
+          const next = tokens[i + 1] || null;
+          const next2 = tokens[i + 2] || null;
+
+          // Uthmani small high rounded zero (۟) marks a completely silent letter
+          if (marks.includes('\u06DF')) continue;
+
+          const hasFetha = marks.includes('\u064E');
+          const hasDamme = marks.includes('\u064F');
+          const hasKesra = marks.includes('\u0650');
+          const hasTenvinF = marks.includes('\u064B');
+          const hasTenvinD = marks.includes('\u064C');
+          const hasTenvinK = marks.includes('\u064D');
+          const hasShadda = marks.includes('\u0651');
+          const hasSukun = marks.includes('\u0652');
+          const hasDagger = marks.includes('\u0670');
+          const hasMadda = marks.includes('\u0653');
+
+          const hasAnyVowel = hasFetha || hasDamme || hasKesra || hasTenvinF || hasTenvinD || hasTenvinK || hasDagger;
+          const nextIsAynSukun = next && next.ch === 'ع' && next.marks.includes('\u0652');
+          const useA = aVowelCons.has(ch) || (ch === 'ر' && !hasKesra && !hasTenvinK) || nextIsAynSukun;
+          const useI = fullThick.has(ch);
+
+          // Word-initial الَّ (e.g. الَّذِينَ -> ellezîne)
+          if (i === 0 && alefs.has(ch) && !hasAnyVowel && next && next.ch === 'ل' && next.marks.includes('\u0651')) {
+            out += 'e';
+            continue;
+          }
+
+          // Definite article ال / ٱل
+          if (alefs.has(ch) && !hasAnyVowel && !hasShadda && next && next.ch === 'ل' && !/[\u064E\u064F\u0650\u064B\u064C\u064D]/.test(next.marks)) {
+            const afterLam = next2 ? next2.ch : '';
+            if (shamsi.has(afterLam)) {
+              const shamsiCons = consMap[afterLam] || '';
+              if (i === 0) {
+                out += 'e' + shamsiCons + '-';
+                if (next2 && next2.marks.includes('\u0651')) {
+                  next2.marks = next2.marks.replace('\u0651', '');
+                }
+              }
+              i += 1;
+              continue;
+            } else {
+              out += (i === 0 ? 'el-' : 'l-');
+              i += 1;
+              continue;
+            }
+          }
+
+          // Word-initial hamzat al-wasl before sukun (e.g. اهْدِنَا -> ihdinâ)
+          if (i === 0 && (ch === 'ا' || ch === 'ٱ') && !hasAnyVowel && next && next.marks.includes('\u0652')) {
+            const thirdHasDamme = next2 && next2.marks.includes('\u064F');
+            out += thirdHasDamme ? 'u' : 'i';
+            continue;
+          }
+
+          // Silent plural alif after و
+          if (ch === 'ا' && !hasAnyVowel && !hasShadda && i === tokens.length - 1 && i > 0 && tokens[i - 1].ch === 'و') {
+            continue;
+          }
+
+          // Alef madda آ -> â
+          if (ch === 'آ') {
+            out += 'â';
+            continue;
+          }
+
+          // Madd alef
+          if (alefs.has(ch) && !hasAnyVowel && !hasShadda && i > 0) {
+            if (out.endsWith('a') || out.endsWith('e')) {
+              out = out.slice(0, -1) + 'â';
+            }
+            continue;
+          }
+
+          // Madd waw
+          if (ch === 'و' && !hasAnyVowel && !hasShadda && !hasSukun && i > 0 && (out.endsWith('u') || out.endsWith('ü'))) {
+            out = out.slice(0, -1) + 'û';
+            continue;
+          }
+
+          // Madd ya / alif maqsura
+          if ((ch === 'ي' || ch === 'ى') && !hasAnyVowel && !hasShadda && !hasSukun && i > 0) {
+            if (out.endsWith('i') || out.endsWith('ı')) {
+              out = out.slice(0, -1) + 'î';
+              continue;
+            }
+            if (ch === 'ى' && (out.endsWith('a') || out.endsWith('e'))) {
+              out = out.slice(0, -1) + 'â';
+              continue;
+            }
+          }
+
+          // Consonant
+          let cStr = '';
+          if (ch === 'ع') {
+            if (hasSukun && i > 0) {
+              cStr = "'";
+            } else if (i > 0 && /[aeiıuüâîû]$/.test(out)) {
+              cStr = "'";
+            } else {
+              cStr = '';
+            }
+          } else if (alefs.has(ch)) {
+            cStr = '';
+          } else {
+            cStr = consMap[ch] !== undefined ? consMap[ch] : '';
+          }
+
+          if (hasShadda && cStr && cStr !== "'") {
+            cStr = cStr + cStr;
+          }
+          out += cStr;
+
+          // Vowels
+          if (hasFetha) {
+            out += useA ? 'a' : 'e';
+          } else if (hasDamme) {
+            out += useA ? 'u' : 'ü';
+          } else if (hasKesra) {
+            out += useI ? 'ı' : 'i';
+          } else if (hasTenvinF) {
+            out += useA ? 'an' : 'en';
+          } else if (hasTenvinD) {
+            out += useA ? 'un' : 'ün';
+          } else if (hasTenvinK) {
+            out += useI ? 'ın' : 'in';
+          }
+
+          if (hasDagger) {
+            if (out.endsWith('a') || out.endsWith('e')) {
+              out = out.slice(0, -1) + 'â';
+            } else {
+              out += 'â';
+            }
+          }
+          if (hasMadda && (out.endsWith('a') || out.endsWith('e'))) {
+            out = out.slice(0, -1) + 'â';
+          }
+        }
+
+        return out.replace(/^'+|'+$/g, '').replace(/--+/g, '-');
+      }
+
+      return rawWords.map(convertWord).join(' ');
+    }
+
+    async function fetchTextWithTimeout(url, timeoutMs = 5000) {
+      const controller = new AbortController();
+      const id = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(id);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.text();
+      } catch (err) {
+        clearTimeout(id);
+        throw err;
+      }
+    }
+
+    function cleanTranslitText(raw) {
+      if (!raw) return '';
+      return raw
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    async function loadWordByWord(surahNum, ayahNum, arabicFallback) {
+      const key = `${surahNum}:${ayahNum}`;
+      if (state.wordCache.has(key)) {
+        renderWordByWord(state.wordCache.get(key));
+        return;
+      }
+
+      el.readingLoading.classList.remove('hidden');
+      el.readingContent.classList.add('hidden');
+
+      const globalNum = SURAH_OFFSETS[surahNum - 1] + ayahNum;
+      let result = null;
+
+      try {
+        // Fetch authentic Turkish transliteration (tr.transliteration by Prof. Dr. Muhammet Abay)
+        // from both Al Quran Cloud and GlobalQuran CDN, plus Turkish word-by-word meanings from Quran.com
+        const [alqTrRes, gqTrRes, qWordsRes] = await Promise.allSettled([
+          fetchWithTimeout(`https://api.alquran.cloud/v1/ayah/${globalNum}/tr.transliteration`, 5500),
+          fetchTextWithTimeout(`https://cdn.globalquran.com/quran_data/verse/tr.transliteration/${globalNum}.txt`, 5500),
+          fetchWithTimeout(`https://api.quran.com/api/v4/verses/by_key/${surahNum}:${ayahNum}?language=tr&words=true&word_fields=text_uthmani,translation`, 5500)
+        ]);
+
+        let nativeTurkishReading = '';
+        if (alqTrRes.status === 'fulfilled' && alqTrRes.value && alqTrRes.value.code === 200 && alqTrRes.value.data && alqTrRes.value.data.text) {
+          nativeTurkishReading = cleanTranslitText(alqTrRes.value.data.text);
+        }
+        if (!nativeTurkishReading && gqTrRes.status === 'fulfilled' && gqTrRes.value) {
+          nativeTurkishReading = cleanTranslitText(gqTrRes.value);
+        }
+
+        const qJson = qWordsRes.status === 'fulfilled' ? qWordsRes.value : null;
+        if (qJson && qJson.verse && Array.isArray(qJson.verse.words)) {
+          const rawWords = qJson.verse.words.filter(w => w.char_type_name !== 'end');
+          const nativeTokens = nativeTurkishReading ? nativeTurkishReading.split(/\s+/).filter(Boolean) : [];
+          const useNativePerWord = nativeTokens.length === rawWords.length;
+
+          const words = rawWords.map((w, idx) => {
+            const arWord = w.text_uthmani || w.text || '';
+            return {
+              ar: arWord,
+              trRead: useNativePerWord ? nativeTokens[idx] : (arabicToTurkishReading(arWord) || '—'),
+              meaning: (w.translation && w.translation.text) ? w.translation.text : ''
+            };
+          });
+
+          const fullTranslit = nativeTurkishReading || words.map(w => w.trRead).filter(Boolean).join(' ');
+          result = { translit: fullTranslit, words };
+        } else if (nativeTurkishReading) {
+          const arTokens = (arabicFallback || '').split(/\s+/).filter(Boolean);
+          const trTokens = nativeTurkishReading.split(/\s+/).filter(Boolean);
+          const words = arTokens.map((arW, idx) => ({
+            ar: arW,
+            trRead: trTokens[idx] || arabicToTurkishReading(arW) || '—',
+            meaning: 'Kelime anlamı için bağlantı gerekli'
+          }));
+          result = { translit: nativeTurkishReading, words };
+        }
+      } catch (e) {}
+
+      if (!result) {
+        const arTokens = (arabicFallback || '').split(/\s+/).filter(Boolean);
+        const words = arTokens.map(arW => ({
+          ar: arW,
+          trRead: arabicToTurkishReading(arW) || '—',
+          meaning: 'Çevrimdışı'
+        }));
+        result = {
+          translit: words.map(w => w.trRead).join(' '),
+          words
+        };
+      }
+
+      state.wordCache.set(key, result);
+      renderWordByWord(result);
+    }
+
+    function renderWordByWord(data) {
+      el.readingLoading.classList.add('hidden');
+      el.readingContent.classList.remove('hidden');
+      el.fullTranslitText.textContent = data.translit || '—';
+
+      el.wordByWordGrid.innerHTML = '';
+      data.words.forEach(w => {
+        const card = document.createElement('div');
+        card.className = 'flex flex-col items-center justify-between px-3 py-2.5 rounded-xl bg-stone-50 dark:bg-stone-800/80 border border-stone-200/80 dark:border-stone-700/70 min-w-[92px] max-w-[160px] text-center shadow-sm';
+        card.setAttribute('dir', 'ltr');
+
+        const arSpan = document.createElement('span');
+        arSpan.className = 'font-arabic text-xl text-stone-900 dark:text-stone-50 leading-relaxed';
+        arSpan.setAttribute('dir', 'rtl');
+        arSpan.textContent = w.ar;
+
+        const readSpan = document.createElement('span');
+        readSpan.className = 'text-xs font-semibold text-emerald-700 dark:text-emerald-400 mt-1';
+        readSpan.textContent = w.trRead || '—';
+
+        const meanSpan = document.createElement('span');
+        meanSpan.className = 'text-[11px] text-stone-600 dark:text-stone-300 mt-0.5 leading-snug';
+        meanSpan.textContent = w.meaning || '—';
+
+        card.appendChild(arSpan);
+        card.appendChild(readSpan);
+        card.appendChild(meanSpan);
+        el.wordByWordGrid.appendChild(card);
+      });
+    }
+
+    function toggleReadingPanel() {
+      state.showReading = !state.showReading;
+      if (state.showReading) {
+        el.readingToggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-700 text-white border border-emerald-700 shadow-sm transition';
+        el.readingPanel.classList.remove('hidden');
+        if (state.currentVerse) {
+          loadWordByWord(state.currentVerse.surah, state.currentVerse.ayah, state.currentVerse.ar);
+        }
+      } else {
+        el.readingToggleBtn.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-emerald-800 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200/80 dark:border-emerald-800/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 transition';
+        el.readingPanel.classList.add('hidden');
+      }
+    }
+
+    function renderQuizOptions(correctSurahNum, ayahNum, correctName) {
+      state.quizAnswered = false;
+      el.quizFeedback.textContent = '';
+      el.quizFeedback.className = 'text-xs sm:text-sm font-medium text-center min-h-[1.25rem]';
+
+      // Pick 2 distinct distractor surahs
+      const distractors = new Set();
+      while (distractors.size < 2) {
+        const rand = Math.floor(Math.random() * 114) + 1;
+        if (rand !== correctSurahNum) distractors.add(rand);
+      }
+
+      const options = [correctSurahNum, ...Array.from(distractors)];
+      // Shuffle options (Fisher-Yates)
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+
+      el.quizOptions.innerHTML = '';
+      options.forEach(sNum => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.dataset.surah = String(sNum);
+        btn.className = 'quiz-opt-btn w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-stone-700 bg-stone-50 dark:bg-stone-800/80 hover:border-emerald-500 hover:bg-emerald-50/60 dark:hover:bg-emerald-950/40 text-sm font-semibold text-stone-800 dark:text-stone-100 transition text-center';
+        btn.textContent = `${sNum}. ${getSurahName(sNum)} Suresi`;
+
+        btn.addEventListener('click', () => {
+          if (state.quizAnswered) return;
+          state.quizAnswered = true;
+          state.quizTotal += 1;
+
+          const isCorrect = sNum === correctSurahNum;
+          if (isCorrect) state.quizCorrect += 1;
+
+          el.quizCorrectCount.textContent = String(state.quizCorrect);
+          el.quizTotalCount.textContent = String(state.quizTotal);
+
+          // Highlight all buttons
+          el.quizOptions.querySelectorAll('.quiz-opt-btn').forEach(b => {
+            const bNum = Number(b.dataset.surah);
+            b.disabled = true;
+            if (bNum === correctSurahNum) {
+              b.className = 'quiz-opt-btn w-full px-4 py-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 dark:bg-emerald-950/60 text-sm font-bold text-emerald-800 dark:text-emerald-300 text-center';
+            } else if (bNum === sNum && !isCorrect) {
+              b.className = 'quiz-opt-btn w-full px-4 py-3 rounded-xl border-2 border-rose-500 bg-rose-50 dark:bg-rose-950/50 text-sm font-semibold text-rose-700 dark:text-rose-300 text-center';
+            } else {
+              b.className = 'quiz-opt-btn w-full px-4 py-3 rounded-xl border border-stone-200 dark:border-stone-800 bg-stone-100/50 dark:bg-stone-800/30 text-sm text-stone-400 dark:text-stone-500 text-center';
+            }
+          });
+
+          // Reveal reference
+          el.verseRefText.textContent = `${correctName} Suresi, ${ayahNum}. Ayet`;
+
+          if (isCorrect) {
+            el.quizFeedback.textContent = `Doğru tahmin! (${correctName} Suresi, ${ayahNum}. Ayet)`;
+            el.quizFeedback.classList.add('text-emerald-700', 'dark:text-emerald-400');
+          } else {
+            el.quizFeedback.textContent = `Yanlış tahmin. Doğru cevap: ${correctName} Suresi, ${ayahNum}. Ayet`;
+            el.quizFeedback.classList.add('text-rose-600', 'dark:text-rose-400');
+          }
+        });
+
+        el.quizOptions.appendChild(btn);
+      });
+    }
+
+    function togglePause() {
+      state.isPaused = !state.isPaused;
+      if (state.isPaused) {
+        el.pauseIcon.classList.add('hidden');
+        el.playIcon.classList.remove('hidden');
+        el.pauseBtnText.textContent = 'Devam Et';
+      } else {
+        el.pauseIcon.classList.remove('hidden');
+        el.playIcon.classList.add('hidden');
+        el.pauseBtnText.textContent = 'Duraklat';
+      }
+    }
+
+    function copyCurrentVerse() {
+      const v = state.currentVerse;
+      if (!v) return;
+      const ref = (state.mode === 'surah' || state.quizAnswered)
+        ? `${v.surahName} Suresi, ${v.ayah}. Ayet`
+        : 'Kur’an-ı Kerim';
+      const text = `${v.ar}\n\n"${v.tr}"\n— ${ref}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          showToast('Ayet panoya kopyalandı');
+        }).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('Ayet panoya kopyalandı');
+      } catch (e) {
+        showToast('Kopyalanamadı');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function initTheme() {
+      let dark = false;
+      try {
+        dark = localStorage.getItem('ayet_vakti_theme') === 'dark';
+      } catch (e) {}
+      applyTheme(dark);
+    }
+
+    function applyTheme(dark) {
+      if (dark) {
+        document.documentElement.classList.add('dark');
+        el.themeIconMoon.classList.add('hidden');
+        el.themeIconSun.classList.remove('hidden');
+      } else {
+        document.documentElement.classList.remove('dark');
+        el.themeIconMoon.classList.remove('hidden');
+        el.themeIconSun.classList.add('hidden');
+      }
+      try {
+        localStorage.setItem('ayet_vakti_theme', dark ? 'dark' : 'light');
+      } catch (e) {}
+    }
+
+    // Event Listeners
+    el.themeToggleBtn.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      applyTheme(!isDark);
+    });
+
+    el.modeRandomBtn.addEventListener('click', () => setMode('random'));
+    el.modeSurahBtn.addEventListener('click', () => setMode('surah'));
+
+    el.surahSelect.addEventListener('change', (e) => {
+      state.selectedSurah = Number(e.target.value);
+      startTimer();
+      loadNextVerse();
+    });
+
+    document.querySelectorAll('.interval-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const mins = Number(btn.getAttribute('data-minutes'));
+        setIntervalMinutes(mins);
+      });
+    });
+
+    el.pauseResumeBtn.addEventListener('click', togglePause);
+
+    el.nextVerseBtn.addEventListener('click', () => {
+      startTimer();
+      loadNextVerse();
+    });
+
+    el.readingToggleBtn.addEventListener('click', toggleReadingPanel);
+    el.copyVerseBtn.addEventListener('click', copyCurrentVerse);
+
+    el.switchToRandomBtn.addEventListener('click', () => setMode('random'));
+
+    el.resetTodayBtn.addEventListener('click', () => {
+      clearShownToday();
+      showToast('Bugünkü ayet geçmişi sıfırlandı');
+      startTimer();
+      loadNextVerse();
+    });
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        el.todayDateLabel.textContent = new Date().toLocaleDateString('tr-TR', {
+          day: 'numeric', month: 'long', year: 'numeric', weekday: 'long'
+        });
+      } catch (e) {}
+      initTheme();
+      initSurahDropdown();
+      loadShownToday();
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+      startTimer();
+      loadNextVerse();
+    });
+  </script>
+</body>
+</html>
