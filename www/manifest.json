@@ -1,0 +1,24 @@
+{
+  "name": "Ayet Vakti",
+  "short_name": "Ayet Vakti",
+  "description": "Her dakika yeni bir ayet okuyun, sureleri tahmin edin ve kelime kelime anlamlarını keşfedin.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#fafaf9",
+  "theme_color": "#0F4C3A",
+  "lang": "tr",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
